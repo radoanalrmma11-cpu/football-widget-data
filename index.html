@@ -128,12 +128,12 @@
       const stamp = Number.isNaN(t.getTime())
         ? "now"
         : t.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-      syncText.textContent = note ? `${note} (${stamp})` : `Updated ${stamp}`;
+    if (syncText) syncText.textContent = note ? `${note} (${stamp})` : `Updated ${stamp}`;
     }
 
     async function renderAll() {
       const syncText = document.getElementById("syncText");
-      syncText.textContent = "Syncing...";
+  if (syncText) syncText.textContent = "Syncing...";
       paintCards({}, "Fallback");
       try {
         const res = await fetch(`${RAW_URL}?t=${Date.now()}`, { cache: "no-store" });
@@ -149,4 +149,9 @@
     }
 
     renderAll();
-  </script>
+
+const setSync = (msg) => {
+  const el = document.getElementById("syncText");
+  if (el) el.textContent = msg;
+};
+      </script>
