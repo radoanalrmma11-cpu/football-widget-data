@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arsenal & Real Madrid Widget</title>
+  <style>
+    :root {
+      --bg-base: #0b0f17;
+      --card-bg: rgba(18, 24, 38, 0.92);
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #f3f6fb;
+      --muted: #9aa6b8;
+      --win: #16a34a;
+      --draw: #64748b;
+      --loss: #dc2626;
+      --arsenal-accent: #dc2626;
+      --madrid-accent: #e5e7eb;
+      /* تحكم سريع بنمط الخلفية */
+      --pattern-opacity: 0.14;
+      --pattern-size: 44px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      min-height: 100vh;
+      padding: 14px;
+      max-width: 480px;
+      margin: 0 auto;
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.06), transparent 60%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.14' stroke-width='0.8'%3E%3Cpath d='M0 22h44M22 0v44'/%3E%3Ccircle cx='22' cy='22' r='8'/%3E%3C/g%3E%3C/svg%3E");
+      background-size: 100% 100%, var(--pattern-size) var(--pattern-size);
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+    }
+    .topbar h1 { font-size: 14px; font-weight: 700; letter-spacing: 0.2px; }
+    .updated { font-size: 11px; color: var(--muted); }
+
+    .card {
+      position: relative;
+      overflow: hidden;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      margin-bottom: 12px;
+      backdrop-filter: blur(8px);
+    }
+    .card::before {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      top: 0;
+      height: 3px;
+      background: var(--accent, #3b82f6);
+    }
+    .card.arsenal { --accent: var(--arsenal-accent); }
+    .card.madrid { --accent: var(--madrid-accent); }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 10px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .team-info { display: flex; align-items: center; gap: 8px; }
+    .team-info img { width: 24px; height: 24px; object-fit: contain; }
+    .team-name { font-size: 14px; font-weight: 700; }
+
+    .form-pills { display: flex; gap: 4px; direction: ltr; }
+    .pill {
+      width: 20px; height: 20px;
+      border-radius: 5px;
+      font-size: 10px; font-weight: 800;
+      display: grid; place-items: center;
+      color: #fff;
+    }
+    .W { background: var(--win); }
+    .D { background: var(--draw); }
+    .L { background: var(--loss); }
+
+    .label {
+      font-size: 11px;
+      color: var(--muted);
+      margin: 8px 0 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      margin-bottom: 6px;
+    }
+    .match-teams { font-size: 12.5px; font-weight: 600; }
+    .match-comp { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+    .match-right { text-align: left; direction: ltr; }
+    .score { font-size: 13px; font-weight: 800; }
+    .date { font-size: 10.5px; color: var(--muted); }
+
+    .refresh {
+      width: 100%;
+      padding: 10px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .refresh:active { transform: scale(0.99); }
+    .err {
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(220, 38, 38, 0.14);
+      border: 1px solid rgba(220, 38, 38, 0.35);
+      color: #fecaca;
+      font-size: 12px;
+      text-align: center;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <h1>Matchday Tracker</h1>
+    <span class="updated" id="updated">Loading...</span>
+  </header>
+
+  <main id="app"></main>
+  <button class="refresh" type="button" onclick="loadWidget()">Refresh</button>
+
+  <script>
+    const DATA_URL = "https://raw.githubusercontent.com/radoanalrmma11-cpu/football-widget-data/main/widget.json";
+
+    const parseList = (arr) =>
+      Array.isArray(arr) ? arr.map((x) => (typeof x === "string" ? JSON.parse(x) : x)) : [];
+
+    const badge = (match, teamId) => {
+      const w = match.score?.winner;
+      if (!w) return "";
+      if (w === "DRAW") return "D";
+      const isHome = match.homeTeam?.id === teamId;
+      return (w === "HOME_TEAM" && isHome) || (w === "AWAY_TEAM" && !isHome) ? "W" : "L";
+    };
+
+    const fmtDate = (iso, withTime = true) => {
+      const d = new Date(iso);
+      const day = d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+      if (!withTime) return day;
+      const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+      return `${day} · ${time}`;
+    };
+
+    function renderCard({ cls, title, crest, teamId, nextMatches, formMatches }) {
+      const pills = formMatches
+        .map((m) => {
+          const r = badge(m, teamId);
+          return r ? `<span class="pill ${r}">${r}</span>` : "";
+        })
+        .join("");
+
+      const nextHtml = nextMatches.length
+        ? nextMatches.map((m) => `
+            <div class="row">
+              <div>
+                <div class="match-teams">${m.homeTeam.shortName} vs ${m.awayTeam.shortName}</div>
+                <div class="match-comp">${m.competition.name}</div>
+              </div>
+              <div class="match-right">
+                <div class="date">${fmtDate(m.utcDate, true)}</div>
+              </div>
+            </div>
+          `).join("")
+        : `<div class="row"><span class="date">No upcoming matches</span></div>`;
+
+      const formHtml = formMatches.length
+        ? formMatches.slice().reverse().map((m) => `
+            <div class="row">
+              <div>
+                <div class="match-teams">${m.homeTeam.shortName} vs ${m.awayTeam.shortName}</div>
+                <div class="match-comp">${m.competition.name}</div>
+              </div>
+              <div class="match-right">
+                <div class="score">${m.score.fullTime.home} - ${m.score.fullTime.away}</div>
+                <div class="date">${fmtDate(m.utcDate, false)}</div>
+              </div>
+            </div>
+          `).join("")
+        : `<div class="row"><span class="date">No recent matches</span></div>`;
+
+      return `
+        <section class="card ${cls}">
+          <div class="card-head">
+            <div class="team-info">
+              <img src="${crest}" alt="${title}" loading="lazy" />
+              <span class="team-name">${title}</span>
+            </div>
+            <div class="form-pills">${pills}</div>
+          </div>
+          <div class="label">Next Fixtures</div>
+          ${nextHtml}
+          <div class="label">Last 5 Results</div>
+          ${formHtml}
+        </section>
+      `;
+    }
+
+    async function loadWidget() {
+      const app = document.getElementById("app");
+      const updated = document.getElementById("updated");
+      try {
+        const res = await fetch(`${DATA_URL}?t=${Date.now()}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        const arsenalNext = parseList(data.arsenal_next);
+        const arsenalForm = parseList(data.arsenal_form);
+        const madridNext = parseList(data.madrid_next);
+        const madridForm = parseList(data.madrid_form);
+
+        const arsenalCrest = arsenalNext[0]?.homeTeam?.id === 57
+          ? arsenalNext[0]?.homeTeam?.crest
+          : arsenalNext[0]?.awayTeam?.crest || "https://crests.football-data.org/57.png";
+
+        const madridCrest = madridNext[0]?.homeTeam?.id === 86
+          ? madridNext[0]?.homeTeam?.crest
+          : madridNext[0]?.awayTeam?.crest || "https://crests.football-data.org/86.png";
+
+        const t = new Date(data.updated_at);
+        updated.textContent = `Updated ${t.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+
+        app.innerHTML =
+          renderCard({
+            cls: "arsenal",
+            title: "Arsenal",
+            crest: arsenalCrest,
+            teamId: 57,
+            nextMatches: arsenalNext,
+            formMatches: arsenalForm
+          }) +
+          renderCard({
+            cls: "madrid",
+            title: "Real Madrid",
+            crest: madridCrest,
+            teamId: 86,
+            nextMatches: madridNext,
+            formMatches: madridForm
+          });
+      } catch (err) {
+        app.innerHTML = `<div class="err">Failed to load widget data (${err.message})</div>`;
+      }
+    }
+
+    loadWidget();
+  </script>
+</body>
+</html>
