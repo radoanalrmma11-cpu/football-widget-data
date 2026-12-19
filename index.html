@@ -1,157 +1,186 @@
-<script>
-    const RAW_URL = "https://raw.githubusercontent.com/radoanalrmma11-cpu/football-widget-data/main/widget.json";
-
-    const safeParse = (val, fallback = null) => {
-      if (val == null) return fallback;
-      if (typeof val === "object") return val;
-      if (typeof val === "string") {
-        try {
-          const parsed = JSON.parse(val);
-          return typeof parsed === "string" ? JSON.parse(parsed) : parsed;
-        } catch {
-          return fallback;
-        }
-      }
-      return fallback;
-    };
-
-    const parseArr = (arr) => {
-      const list = safeParse(arr, []);
-      if (!Array.isArray(list)) return [];
-      return list
-        .map((item) => safeParse(item, null))
-        .filter((item) => item && typeof item === "object");
-    };
-
-    const toListText = (val, fallback = "-") => {
-      const parsed = safeParse(val, val);
-      if (!parsed) return fallback;
-      if (Array.isArray(parsed)) {
-        const names = parsed
-          .map((x) => (typeof x === "string" ? x : x?.name || x?.player || ""))
-          .filter(Boolean);
-        return names.length ? names.join(", ") : fallback;
-      }
-      return String(parsed).trim() || fallback;
-    };
-
-    function statusCircle(match, teamId) {
-      const status = match?.status || "";
-      if (["POSTPONED", "SUSPENDED", "DELAYED", "CANCELLED"].includes(status)) {
-        return `<span class="dot P" title="Postponed">~</span>`;
-      }
-      const winner = match?.score?.winner;
-      if (!winner) return `<span class="dot P" title="Pending">~</span>`;
-      if (winner === "DRAW") return `<span class="dot D" title="Draw"></span>`;
-      const isHome = match?.homeTeam?.id === teamId;
-      const isWin = (winner === "HOME_TEAM" && isHome) || (winner === "AWAY_TEAM" && !isHome);
-      return `<span class="dot ${isWin ? "W" : "L"}" title="${isWin ? "Win" : "Loss"}"></span>`;
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Slim Football Widget</title>
+  <style>
+    :root {
+      --bg-page: #090d14;
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --win: #16a34a;
+      --draw: #64748b;
+      --loss: #dc2626;
+      --postponed: #f59e0b;
     }
 
-    function formatKickoff(utcDate) {
-      if (!utcDate) return "--";
-      const d = new Date(utcDate);
-      if (Number.isNaN(d.getTime())) return "--";
-      return (
-        d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) +
-        " " +
-        d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
-      );
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg-page);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 6px;
+      max-width: 440px;
+      margin: 0 auto;
     }
 
-    function widgetCard({ cls, title, crestId, teamId, nextMatches, formMatches, confirmedInj, doubtfulInj }) {
-      const dots = formMatches.slice(-5).map((m) => statusCircle(m, teamId)).join("");
-      const next = nextMatches[0];
-      const matchLabel = next
-        ? `${next.homeTeam?.shortName || next.homeTeam?.name || "TBD"} vs ${next.awayTeam?.shortName || next.awayTeam?.name || "TBD"}`
-        : "No upcoming match";
-      const timeLabel = next ? formatKickoff(next.utcDate) : "";
-
-      return `
-        <section class="widget ${cls}">
-          <div class="top-line">
-            <div class="club">
-              <span class="crest-box">
-                <svg width="17" height="17" viewBox="0 0 24 24">
-                  <use href="#${crestId}"></use>
-                </svg>
-              </span>
-              <span class="club-name">${title}</span>
-            </div>
-            <div class="form-dots">${dots}</div>
-          </div>
-          <div class="bottom-line">
-            <span class="next-match">${matchLabel}</span>
-            <span class="kickoff">${timeLabel}</span>
-          </div>
-          <div class="inj-line">
-            <span class="inj-item" title="Confirmed injuries">Inj: ${confirmedInj}</span>
-            <span class="inj-item" title="Doubtful / unconfirmed">Doubt: ${doubtfulInj}</span>
-          </div>
-        </section>
-      `;
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
     }
 
-    function paintCards(data, note = "") {
-      const box = document.getElementById("widgets");
-      const syncText = document.getElementById("syncText");
-      const d = safeParse(data, {}) || {};
-
-      const arsenalInj = toListText(d.arsenal_injuries ?? d.arsenal?.injuries ?? d.injuries?.arsenal);
-      const arsenalDoubt = toListText(d.arsenal_doubts ?? d.arsenal_doubtful ?? d.arsenal?.doubts ?? d.doubts?.arsenal);
-      const madridInj = toListText(d.madrid_injuries ?? d.madrid?.injuries ?? d.injuries?.madrid);
-      const madridDoubt = toListText(d.madrid_doubts ?? d.madrid_doubtful ?? d.madrid?.doubts ?? d.doubts?.madrid);
-
-      box.innerHTML =
-        widgetCard({
-          cls: "arsenal",
-          title: "Arsenal",
-          crestId: "crest-arsenal-1997",
-          teamId: 57,
-          nextMatches: parseArr(d.arsenal_next),
-          formMatches: parseArr(d.arsenal_form),
-          confirmedInj: arsenalInj,
-          doubtfulInj: arsenalDoubt
-        }) +
-        widgetCard({
-          cls: "madrid",
-          title: "Real Madrid",
-          crestId: "crest-madrid-fc",
-          teamId: 86,
-          nextMatches: parseArr(d.madrid_next),
-          formMatches: parseArr(d.madrid_form),
-          confirmedInj: madridInj,
-          doubtfulInj: madridDoubt
-        });
-
-      const t = new Date(d.updated_at || Date.now());
-      const stamp = Number.isNaN(t.getTime())
-        ? "now"
-        : t.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-    if (syncText) syncText.textContent = note ? `${note} (${stamp})` : `Updated ${stamp}`;
+    .widget {
+      position: relative;
+      overflow: hidden;
+      border-radius: 14px;
+      padding: 7px 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
     }
 
-    async function renderAll() {
-      const syncText = document.getElementById("syncText");
-  if (syncText) syncText.textContent = "Syncing...";
-      paintCards({}, "Fallback");
-      try {
-        const res = await fetch(`${RAW_URL}?t=${Date.now()}`, { cache: "no-store" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const rawText = await res.text();
-        const data = safeParse(rawText, null);
-        if (!data || typeof data !== "object") throw new Error("Invalid JSON");
-        paintCards(data);
-      } catch (err) {
-        console.error("Widget fetch error:", err);
-        paintCards({}, `JSON error: ${err.message}`);
-      }
+    .widget.arsenal {
+      color: #111827;
+      background-color: #f4f5f7;
+      background-image:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.32), rgba(244, 245, 247, 0.48)),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='140' viewBox='0 0 220 140'%3E%3Cg fill='none' stroke='%23b91c1c' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M-12 22 L28 46 L54 29 L96 64 L138 42 L182 78 L234 52' stroke-width='2.1' stroke-opacity='0.78'/%3E%3Cpath d='M16 138 L48 102 L72 118 L114 74 L156 96 L204 44' stroke-width='1.7' stroke-opacity='0.68'/%3E%3Cpath d='M68 -8 L88 34 L73 56 L118 92 L134 146' stroke-width='1.9' stroke-opacity='0.62'/%3E%3Cpath d='M148 -6 L164 26 L195 36 L176 76 L216 112' stroke-width='1.5' stroke-opacity='0.58'/%3E%3Cpath d='M8 78 L36 66 L58 92 L32 112' stroke-width='1.35' stroke-opacity='0.65'/%3E%3C/g%3E%3C/svg%3E");
+      background-size: cover, 220px 140px;
     }
 
-    renderAll();
+    .widget.madrid {
+      color: #f8fafc;
+      background-color: #0b6b94;
+      background-image:
+        linear-gradient(180deg, rgba(11, 107, 148, 0.28), rgba(7, 56, 84, 0.52)),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='%2305263b' fill-opacity='0.72'%3E%3Crect x='0' y='0' width='24' height='24'/%3E%3Crect x='24' y='24' width='24' height='24'/%3E%3Crect x='48' y='0' width='24' height='24'/%3E%3Crect x='48' y='48' width='24' height='24'/%3E%3Crect x='72' y='24' width='24' height='24'/%3E%3Crect x='0' y='72' width='24' height='24'/%3E%3Crect x='24' y='48' width='12' height='12'/%3E%3Crect x='72' y='72' width='24' height='24'/%3E%3C/g%3E%3C/svg%3E");
+      background-size: cover, 96px 96px;
+    }
 
-const setSync = (msg) => {
-  const el = document.getElementById("syncText");
-  if (el) el.textContent = msg;
-};
-      </script>
+    .top-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .club {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .crest-box {
+      width: 21px;
+      height: 21px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid rgba(15, 23, 42, 0.22);
+    }
+
+    .club-name {
+      font-size: 12.5px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .form-dots {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      direction: ltr;
+      flex-shrink: 0;
+    }
+
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 999px;
+      display: inline-grid;
+      place-items: center;
+      font-size: 9px;
+      font-weight: 900;
+      line-height: 1;
+      color: #fff;
+    }
+    .dot.W { background: var(--win); }
+    .dot.D { background: var(--draw); }
+    .dot.L { background: var(--loss); }
+    .dot.P {
+      background: rgba(15, 23, 42, 0.65);
+      color: #fde68a;
+      border: 1.4px solid var(--postponed);
+      font-size: 9.5px;
+    }
+
+    .bottom-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 10.8px;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+
+    .next-match {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .kickoff {
+      direction: ltr;
+      font-size: 10px;
+      opacity: 0.95;
+      flex-shrink: 0;
+    }
+
+    .inj-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 9.8px;
+      font-weight: 700;
+      padding-top: 2px;
+      border-top: 1px dashed currentColor;
+      opacity: 0.92;
+    }
+
+    .inj-item {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .widget.arsenal .inj-line { border-top-color: rgba(185, 28, 28, 0.35); }
+    .widget.madrid .inj-line { border-top-color: rgba(255, 255, 255, 0.3); }
+
+    .mini-footer {
+      margin-top: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      color: var(--muted);
+      padding: 0 2px;
+      gap: 8px;
+    }
+
+    .mini-btn {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      padding: 3px 8px;
+      font-size: 10px
